@@ -44,6 +44,7 @@ jobs:
         run: |
           python3 tests/android/test_keyboard_addon.py
           python3 tests/android/test_keyboard_transport.py
+          python3 tests/android/test_keyboard_release_delivery.py
       - run: python3 scripts/issue_title.py --test
       - run: for f in scripts/*.sh linux/*.sh macos/*.sh scripts/local/macos/adb; do bash -n "$f" || exit 1; done
       - run: python3 -m compileall -q scripts

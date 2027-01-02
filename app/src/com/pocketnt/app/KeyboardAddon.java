@@ -156,12 +156,14 @@ final class KeyboardAddon {
                 KeyEvent event = code == 1 ? KeyEvent.CREATOR.createFromParcel(data) : null;
                 long deadline = SystemClock.uptimeMillis() + 100;
                 KeyboardDelivery work = new KeyboardDelivery(() -> {
-                    if (connection != Connection.this || SystemClock.uptimeMillis() > deadline) return false;
+                    if (connection != Connection.this) return false;
                     if (event == null) { target.releaseAddonKeys(); return true; }
+                    if (SystemClock.uptimeMillis() > deadline) return false;
                     return ready() && target.addonKey(event);
                 });
                 main.post(work);
-                boolean accepted = work.await(100);
+                // A release must still run when a busy UI resumes; only queued keys expire.
+                boolean accepted = work.await(100, event != null);
                 reply.writeNoException();
                 reply.writeInt(accepted ? 1 : 0);
                 return true;

@@ -22,13 +22,17 @@ final class KeyboardDelivery implements Runnable {
     }
 
     boolean await(long timeoutMillis) {
+        return await(timeoutMillis, true);
+    }
+
+    boolean await(long timeoutMillis, boolean cancelQueued) {
         boolean interrupted = false;
         try { done.await(timeoutMillis, TimeUnit.MILLISECONDS); }
         catch (InterruptedException ignored) { interrupted = true; }
         synchronized (this) {
             // If run() started before the timeout, its result owns the event.
             // Otherwise cancellation prevents a late UI task from delivering it.
-            if (!complete) cancelled = true;
+            if (!complete && cancelQueued) cancelled = true;
             if (interrupted) Thread.currentThread().interrupt();
             return accepted;
         }

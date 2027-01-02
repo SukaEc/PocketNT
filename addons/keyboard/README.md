@@ -53,6 +53,7 @@ Host-side regression checks, without an Android emulator:
 ```sh
 python3 tests/android/test_keyboard_addon.py
 python3 tests/android/test_keyboard_transport.py
+python3 tests/android/test_keyboard_release_delivery.py
 ```
 
 These compile the actual keyboard filter, bridge, app receiver and delivery code against minimal host stubs. They check repeat timing and deduplication, modifier changes, key-up cancellation, reset/disconnect cleanup, device filtering, the Android 17 guard, identity and signature rejection, stale callbacks, queued cancellation and delivery acknowledgement. They also check manifest isolation and all 25 translations. The new filter, bridge and receiver regression cases each fail against the previous PR implementation. They model identity and scheduling, not Android's accessibility policy or platform Binder security enforcement.
