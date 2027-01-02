@@ -365,7 +365,7 @@ there are four habits, in every version:
    minutes: does one end, how much memory does it take, how fast is it. First on the Pixel 10 Pro, then on the Pixel 6, and in part with other languages of
    Windows and as on older phones.
 3. **Fewer changes at a time.** What every program depends on, such as processes, threads, memory, waiting and window messages, is changed early in a version, each
-   change by itself, and only a few in one version. Each repair brings a test. Volunteers try a version for a day before it is published.
+   change by itself, and only a few in one version. Each repair brings a test. A version is published as soon as our own tests pass.
 4. **The most frequent first.** Calls that are not there yet are counted over all logs that people send, and those that most programs make come first. A table of
    a fixed size that is full refuses one request, and no longer ends a program.
 
@@ -401,6 +401,14 @@ there are four habits, in every version:
 
 Found while 0.6.5 was made:
 
+- **Pull requests that came as 0.6.5 was finished.** Early, as many programs depend on them: lines lost when several append to one file ([#1494](https://github.com/everettjf/PocketNT/pull/1494)), threads that wait at a closed completion port
+  ([#1518](https://github.com/everettjf/PocketNT/pull/1518)), direct presents for Direct3D 9 and Vulkan ([#1505](https://github.com/everettjf/PocketNT/pull/1505), to be measured on both phones). Then [#1492](https://github.com/everettjf/PocketNT/pull/1492), [#1495](https://github.com/everettjf/PocketNT/pull/1495), [#1503](https://github.com/everettjf/PocketNT/pull/1503), [#1504](https://github.com/everettjf/PocketNT/pull/1504), [#1508](https://github.com/everettjf/PocketNT/pull/1508), [#1509](https://github.com/everettjf/PocketNT/pull/1509), [#1510](https://github.com/everettjf/PocketNT/pull/1510), [#1511](https://github.com/everettjf/PocketNT/pull/1511), [#1512](https://github.com/everettjf/PocketNT/pull/1512), [#1513](https://github.com/everettjf/PocketNT/pull/1513), [#1515](https://github.com/everettjf/PocketNT/pull/1515), [#1516](https://github.com/everettjf/PocketNT/pull/1516), [#1517](https://github.com/everettjf/PocketNT/pull/1517), [#1519](https://github.com/everettjf/PocketNT/pull/1519), [#1520](https://github.com/everettjf/PocketNT/pull/1520), [#1525](https://github.com/everettjf/PocketNT/pull/1525), [#1526](https://github.com/everettjf/PocketNT/pull/1526), [#1527](https://github.com/everettjf/PocketNT/pull/1527).
+  Larger, and in parts: the shell ([#1502](https://github.com/everettjf/PocketNT/pull/1502)), and the keyboard's second APK ([#1491](https://github.com/everettjf/PocketNT/pull/1491)), for which signing and how the two apps trust each other are to be settled.
+- Once in some 60 starts on a Pixel 6, Task Manager showed no window in `scripts/test_app.sh`. It could not be repeated, and there is no log of it.
+- Edge lags as it is dragged by its title bar with File Explorer beside it ([#1498](https://github.com/everettjf/PocketNT/issues/1498)).
+- GTA San Andreas: a white menu on an Adreno 610 with a driver of the user's ([#1496](https://github.com/everettjf/PocketNT/issues/1496)). M7P files with Japanese names in a YAMAHA tool ([#1521](https://github.com/everettjf/PocketNT/issues/1521)), to be tried with 0.6.5 first.
+- An Exynos 1580 is said to have no Vulkan device ([#1528](https://github.com/everettjf/PocketNT/issues/1528)).
+- Custom PanVK drivers fail the check that memory is shared, on a Mali with `mali_kbase` ([#1507](https://github.com/everettjf/PocketNT/issues/1507)).
 - The Network List Manager says that the phone is on the internet, and keeps the name "Identifying..." for its network. It also lists the loopback interface, which Windows does not.
 - GDI draws with the scale of a world transform and the extents of a map mode only for text, so some metafiles are not drawn right ([#1436](https://github.com/everettjf/PocketNT/issues/1436), [#1437](https://github.com/everettjf/PocketNT/issues/1437)).
 - With a Chinese Windows, UltraISO shows its texts in the wrong characters ([#1453](https://github.com/everettjf/PocketNT/issues/1453)).
@@ -423,11 +431,14 @@ Found while 0.6.5 was made:
 - KuGou Music 20 starts all its processes and then does not answer ([#1465](https://github.com/everettjf/PocketNT/issues/1465)); Huorong's store and Winhance stay white ([#1301](https://github.com/everettjf/PocketNT/issues/1301)).
 - Horizon Chase Turbo (x86, Unity with Mono) ends by illegal instructions in the code that Mono makes ([#1466](https://github.com/everettjf/PocketNT/issues/1466)).
 - RTCV's x64 .NET part that is loaded into pcsx2 ends with a `MarshalDirectiveException` ([#1046](https://github.com/everettjf/PocketNT/issues/1046)).
+- Metrolist ends at its start, as `ColorPrevalence` of the window manager is not in the registry ([#1489](https://github.com/everettjf/PocketNT/issues/1489)).
+- KakaoTalk ends in its own memory allocator after about two minutes ([#1486](https://github.com/everettjf/PocketNT/issues/1486)). Downloads in a browser are slow for one user; the cause is not known ([#1483](https://github.com/everettjf/PocketNT/issues/1483)).
 - WPS, Feishu and Doubao at the same time: whether the larger table of 0.6.5 was enough ([#1464](https://github.com/everettjf/PocketNT/issues/1464)).
 - Printing: the spooler ends as it cannot open `SwDevice`, and the files of *Microsoft Print to PDF* are not there ([#969](https://github.com/everettjf/PocketNT/issues/969)).
 
 Pull requests that came too late for 0.6.5, to be merged early in this version: a mapped file is not cut ([#1454](https://github.com/everettjf/PocketNT/pull/1454)), the pointer on an external display
-without drawing the desktop again ([#1317](https://github.com/everettjf/PocketNT/pull/1317)), and, as an experiment, OpenGL 3.3 in place of Vulkan ([#1438](https://github.com/everettjf/PocketNT/pull/1438)).
+without drawing the desktop again ([#1317](https://github.com/everettjf/PocketNT/pull/1317)), and, as an experiment, OpenGL 3.3 in place of Vulkan ([#1438](https://github.com/everettjf/PocketNT/pull/1438)). Also [#1484](https://github.com/everettjf/PocketNT/pull/1484) and
+[#1485](https://github.com/everettjf/PocketNT/pull/1485).
 
 ## 0.6.7: Games, Vulkan and Steam
 
