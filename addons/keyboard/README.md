@@ -1,16 +1,16 @@
 # Optional keyboard add-on
 
-This companion APK supplies physical keyboard capture on Android 10?16. PocketNT itself does not declare an accessibility service. The companion is optional; mouse capture and Android 17 native keyboard capture do not depend on it.
+This companion APK supplies physical keyboard capture on Android 10-16. PocketNT itself does not declare an accessibility service. The companion is optional; mouse capture and Android 17 native keyboard capture do not depend on it.
 
-The initial integration is based on the official **v0.6.3** tag (`687ea46f`). Upstream main was also fetched and inspected, but already advertises the unreleased 0.6.5; this branch deliberately uses the latest published release as its base. The improvements accepted from PR #1210 are kept as upstream implemented them.
+The initial integration was developed against the official **v0.6.3** tag (`687ea46f`) and has been rebased onto upstream main at `81b5fa32` (development version 0.6.5) for review. The improvements accepted from PR #1210 are kept as upstream implemented them.
 
 ## Install and use
 
 1. Install the compatible PocketNT build first. An unmodified official APK has no add-on IPC receiver and cannot use this companion.
 2. Install `PocketNT-keyboard-addon.apk`. Both APKs must be signed with the same certificate. A separately signed companion cannot attach to an official PocketNT build.
 3. Open **PocketNT Keyboard Add-on**, read the explanation, and open Accessibility settings. Enable its keyboard service yourself. No setting is enabled programmatically.
-4. PocketNT?s menu includes **Capture keyboard (requires add-on)**. Open it for installation instructions, a link to the compatible installed add-on, and a saved capture on/off setting. Turning this setting off disconnects the companion on both phone and external Windows views.
-5. Return to a Windows screen in PocketNT. Physical keyboard keys, including Win and Alt+Tab, are routed through PocketNT?s existing Windows key translation. Held keys repeat.
+4. PocketNT's menu includes **Capture keyboard (requires add-on)**. Open it for installation instructions, a link to the compatible installed add-on, and a saved capture on/off setting. Turning this setting off disconnects the companion on both phone and external Windows views.
+5. Return to a Windows screen in PocketNT. Physical keyboard keys, including Win and Alt+Tab, are routed through PocketNT's existing Windows key translation. Held keys repeat.
 6. Open the PocketNT menu or switch to another app to use Android shortcuts. To stop capture entirely, use **Disable keyboard capture** in the add-on or disable its service in Accessibility settings. Uninstalling the add-on leaves PocketNT usable.
 
 Android/OEM security policy may restrict installation or activation of the add-on. Separating it does not guarantee acceptance by Play Protect. The main APK contains neither the accessibility service nor an accessibility-service binding permission.
@@ -37,7 +37,7 @@ python3 scripts/build_keyboard_addon.py
 - PocketNT checks the add-on signature before binding, and validates its UID on every callback. No input broadcast, socket, exported input receiver in the main APK, or network permission is used.
 - Binder interface `com.pocketnt.keyboard.v1`: bridge transaction 1 registers a callback binder; callback transaction 1 carries a parcelled `KeyEvent` and returns whether it was accepted; callback transaction 2 releases keys. Callback work is dispatched to the UI thread with a bounded 100 ms wait. Timed-out queued work is cancelled.
 - Only attached, visible Windows views with window focus accept events. The phone view also checks that its menu is closed and its Windows link exists. Android 17 does not bind the companion.
-- Input device filtering permits only real alphabetic keyboards. Repeats use Android?s configured key repeat timeout and delay. A consumed press retains ownership of its eventual key-up even after capture ends, so Android does not receive an orphan release.
+- Input device filtering permits only real alphabetic keyboards. Repeats use Android's configured key repeat timeout and delay. A consumed press retains ownership of its eventual key-up even after capture ends, so Android does not receive an orphan release.
 - Focus loss, menu opening, view detachment, binder disconnection, service interruption and disablement release held guest keys and cancel repeats. No screen content is requested and no keys are logged or persisted.
 
 ## Verification
@@ -48,7 +48,7 @@ Host-side regression checks, without an Android emulator:
 python3 tests/android/test_keyboard_addon.py
 ```
 
-These compile the actual `KeyboardService.java` against minimal host stubs with a deterministic repeat scheduler. They check repeat timing, key-up cancellation, modifier behavior, reset/disconnect cleanup, device filtering and the Android 17 guard. They also check the APK manifest isolation. They do not simulate Android?s accessibility policy or Binder security enforcement.
+These compile the actual `KeyboardService.java` against minimal host stubs with a deterministic repeat scheduler. They check repeat timing, key-up cancellation, modifier behavior, reset/disconnect cleanup, device filtering and the Android 17 guard. They also check the APK manifest isolation. They do not simulate Android's accessibility policy or Binder security enforcement.
 
 On a physical phone, after the owner manually enables the service:
 
