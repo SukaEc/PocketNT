@@ -15,7 +15,7 @@ The initial integration is based on the official **v0.6.3** tag (`687ea46f`). Up
 
 Android/OEM security policy may restrict installation or activation of the add-on. Separating it does not guarantee acceptance by Play Protect. The main APK contains neither the accessibility service nor an accessibility-service binding permission.
 
-The add-on currently has English and Simplified Chinese UI; other locales fall back to English. The main-app capture menu and explanation cover all 25 supported locales; these added translations have not been reviewed by native speakers.
+The add-on UI and the main-app capture menu and explanation cover all 25 supported locales. The add-on exposes the same language list in Android’s per-app language settings. Added translations have not been reviewed by native speakers.
 
 ## Build
 

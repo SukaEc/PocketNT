@@ -5,6 +5,7 @@ The stubs only model delivery/scheduling. Real policy and Binder integration sti
 """
 from pathlib import Path
 import os
+import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -20,6 +21,25 @@ bridge = next(e for e in addon.iter("service") if e.get(A + "name") == ".BridgeS
 assert bridge.get(A + "permission") == "com.pocketnt.app.permission.KEYBOARD_ADDON"
 config = ET.parse(ROOT / "addons/keyboard/res/xml/keyboard_capture.xml").getroot()
 assert config.get(A + "canRetrieveWindowContent") == "false"
+
+# Every language offered by PocketNT must provide the complete add-on UI.
+resources = ROOT / "addons/keyboard/res"
+folders = {"values"} | {p.parent.name for p in (ROOT / "app/res").glob("values-*/strings.xml")}
+assert {p.parent.name for p in resources.glob("values*/strings.xml")} == folders
+base = {e.get("name"): e.text or "" for e in ET.parse(resources / "values/strings.xml").getroot()}
+for folder in folders:
+    entries = list(ET.parse(resources / folder / "strings.xml").getroot())
+    translated = {e.get("name"): e.text or "" for e in entries}
+    assert len(entries) == len(translated), (folder, "duplicate resource")
+    assert translated.keys() == base.keys(), (folder, "missing or unexpected resource")
+    for name, value in translated.items():
+        assert value.strip(), (folder, name, "empty translation")
+        assert not re.search(r"(?<!\\)['\"]", value), (folder, name, "unescaped quote")
+        assert re.findall(r"%\d+\$[a-z]|%%|%[a-z]", value) == re.findall(r"%\d+\$[a-z]|%%|%[a-z]", base[name])
+locale_source = (ROOT / "app/res/xml/locales_config.xml").read_bytes()
+assert (resources / "xml/locales_config.xml").read_bytes() == locale_source
+assert addon.find("application").get(A + "localeConfig") == "@xml/locales_config"
+print(f"Add-on translations: {len(base)} texts in {len(folders)} languages, complete and consistent")
 
 files = {
 "android/content/Intent.java": "package android.content; public class Intent {}",
