@@ -617,7 +617,7 @@ final class ExternalOutput {
         }
     }
 
-    private final class ExternalDisplayView extends View {
+    private final class ExternalDisplayView extends View implements KeyboardAddon.Target {
         private final Paint paint = new Paint();
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF dst = new RectF();
@@ -631,6 +631,7 @@ final class ExternalOutput {
 
         ExternalDisplayView(Context ctx) {
             super(ctx);
+            KeyboardAddon.watch(this);
             setBackgroundColor(Color.BLACK);
             setFocusable(true);
             setFocusableInTouchMode(true);
@@ -942,6 +943,18 @@ final class ExternalOutput {
             if (link != null && PanelView.handleKeyUp(link, held, keyCode)) return true;
             return super.onKeyUp(keyCode, event);
         }
+
+        @Override public boolean acceptsAddonKeys() { return session.link() != null; }
+
+        @Override public boolean addonKey(KeyEvent event) {
+            Link link = session.link();
+            if (link == null || !PanelView.fromKeyboard(event)) return false;
+            return event.getAction() == KeyEvent.ACTION_DOWN
+                    ? PanelView.handleKeyDown(link, held, event.getKeyCode(), event)
+                    : event.getAction() == KeyEvent.ACTION_UP && PanelView.handleKeyUp(link, held, event.getKeyCode());
+        }
+
+        @Override public void releaseAddonKeys() { releaseKeys(); }
 
         void releaseKeys() {
             Link link = session.link();

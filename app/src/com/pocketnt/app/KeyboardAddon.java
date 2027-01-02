@@ -1,0 +1,125 @@
+package com.pocketnt.app;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
+import android.os.Binder;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Parcel;
+import android.os.RemoteException;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewTreeObserver;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+/** Optional companion transport. The main APK declares no accessibility service. */
+final class KeyboardAddon implements ServiceConnection {
+    private static final String PACKAGE = "com.pocketnt.keyboard";
+    private static final String PROTOCOL = "com.pocketnt.keyboard.v1";
+    private final View view;
+    private final Target target;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean bound;
+    private int peerUid = -1;
+    private final ViewTreeObserver.OnWindowFocusChangeListener focus = focused -> update();
+    private final ViewTreeObserver.OnGlobalLayoutListener layout = this::update;
+
+    interface Target {
+        boolean acceptsAddonKeys();
+        boolean addonKey(KeyEvent event);
+        void releaseAddonKeys();
+    }
+
+    static void watch(View view) {
+        if (Build.VERSION.SDK_INT < 37) new KeyboardAddon(view);
+    }
+
+    private KeyboardAddon(View view) {
+        this.view = view;
+        target = (Target) view;
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View v) {
+                v.getViewTreeObserver().addOnWindowFocusChangeListener(focus);
+                v.getViewTreeObserver().addOnGlobalLayoutListener(layout);
+                update();
+            }
+            public void onViewDetachedFromWindow(View v) {
+                v.getViewTreeObserver().removeOnWindowFocusChangeListener(focus);
+                v.getViewTreeObserver().removeOnGlobalLayoutListener(layout);
+                disconnect();
+            }
+        });
+    }
+
+    private boolean ready() {
+        return view.isAttachedToWindow() && view.isShown() && view.hasWindowFocus()
+                && target.acceptsAddonKeys();
+    }
+
+    private void update() {
+        if (!ready()) { disconnect(); return; }
+        if (bound) return;
+        Context context = view.getContext();
+        PackageManager pm = context.getPackageManager();
+        try {
+            if (pm.checkSignatures(context.getPackageName(), PACKAGE) != PackageManager.SIGNATURE_MATCH) return;
+            peerUid = pm.getApplicationInfo(PACKAGE, 0).uid;
+            Intent intent = new Intent().setComponent(new ComponentName(PACKAGE, PACKAGE + ".BridgeService"));
+            bound = context.bindService(intent, this, Context.BIND_AUTO_CREATE);
+        } catch (PackageManager.NameNotFoundException | SecurityException ignored) {
+            peerUid = -1;
+        }
+    }
+
+    private void disconnect() {
+        if (!bound) return;
+        bound = false;
+        peerUid = -1;
+        target.releaseAddonKeys();
+        view.getContext().unbindService(this);
+    }
+
+    private final Binder receiver = new Binder() {
+        @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+            if (Binder.getCallingUid() != peerUid) throw new SecurityException("Unexpected keyboard sender");
+            data.enforceInterface(PROTOCOL);
+            if (code != 1 && code != 2) return false;
+            KeyEvent event = code == 1 ? KeyEvent.CREATOR.createFromParcel(data) : null;
+            long deadline = SystemClock.uptimeMillis() + 100;
+            FutureTask<Boolean> work = new FutureTask<>(() -> {
+                if (!bound || SystemClock.uptimeMillis() > deadline) return false;
+                if (event == null) { target.releaseAddonKeys(); return true; }
+                return ready() && target.addonKey(event);
+            });
+            main.post(work);
+            boolean accepted = false;
+            try { accepted = work.get(100, TimeUnit.MILLISECONDS); }
+            catch (Exception ignored) { work.cancel(false); }
+            reply.writeNoException();
+            reply.writeInt(accepted ? 1 : 0);
+            return true;
+        }
+    };
+
+    @Override public void onServiceConnected(ComponentName name, IBinder service) {
+        if (!bound || !ready()) { disconnect(); return; }
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(PROTOCOL);
+            data.writeStrongBinder(receiver);
+            if (!service.transact(1, data, reply, 0)) { disconnect(); return; }
+            reply.readException();
+        } catch (RemoteException | RuntimeException ignored) { disconnect(); }
+        finally { reply.recycle(); data.recycle(); }
+    }
+    @Override public void onServiceDisconnected(ComponentName name) { target.releaseAddonKeys(); }
+    @Override public void onBindingDied(ComponentName name) { disconnect(); }
+    @Override public void onNullBinding(ComponentName name) { disconnect(); }
+}

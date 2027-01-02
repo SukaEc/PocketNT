@@ -667,6 +667,10 @@ abstract class PanelActivity extends Activity implements Link.Listener {
 
     // ---- The panel ----
 
+    boolean acceptsAddonKeys() {
+        return bar != null && bar.getVisibility() != View.VISIBLE && link() != null;
+    }
+
     protected void showPanel() {
         captureKeys();
         FrameLayout frame = new FrameLayout(this);
