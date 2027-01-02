@@ -9,12 +9,13 @@ The initial integration is based on the official **v0.6.3** tag (`687ea46f`). Up
 1. Install the compatible PocketNT build first. An unmodified official APK has no add-on IPC receiver and cannot use this companion.
 2. Install `PocketNT-keyboard-addon.apk`. Both APKs must be signed with the same certificate. A separately signed companion cannot attach to an official PocketNT build.
 3. Open **PocketNT Keyboard Add-on**, read the explanation, and open Accessibility settings. Enable its keyboard service yourself. No setting is enabled programmatically.
-4. Return to a Windows screen in PocketNT. Physical keyboard keys, including Win and Alt+Tab, are routed through PocketNT?s existing Windows key translation. Held keys repeat.
-5. Open the PocketNT menu or switch to another app to use Android shortcuts. To stop capture entirely, use **Disable keyboard capture** in the add-on or disable its service in Accessibility settings. Uninstalling the add-on leaves PocketNT usable.
+4. PocketNT?s menu includes **Capture keyboard (requires add-on)**. Open it for installation instructions, a link to the compatible installed add-on, and a saved capture on/off setting. Turning this setting off disconnects the companion on both phone and external Windows views.
+5. Return to a Windows screen in PocketNT. Physical keyboard keys, including Win and Alt+Tab, are routed through PocketNT?s existing Windows key translation. Held keys repeat.
+6. Open the PocketNT menu or switch to another app to use Android shortcuts. To stop capture entirely, use **Disable keyboard capture** in the add-on or disable its service in Accessibility settings. Uninstalling the add-on leaves PocketNT usable.
 
 Android/OEM security policy may restrict installation or activation of the add-on. Separating it does not guarantee acceptance by Play Protect. The main APK contains neither the accessibility service nor an accessibility-service binding permission.
 
-The add-on currently has English and Simplified Chinese UI; other locales fall back to English. Existing PocketNT translations are unchanged.
+The add-on currently has English and Simplified Chinese UI; other locales fall back to English. The main-app capture menu and explanation cover all 25 supported locales; these added translations have not been reviewed by native speakers.
 
 ## Build
 
