@@ -23,7 +23,12 @@ def build():
     src = ROOT / "addons/keyboard"
     out = ROOT / "build-keyboard-addon"
     for name in ("gen", "classes", "dex"):
-        (out / name).mkdir(parents=True, exist_ok=True)
+        directory = out / name
+        if directory.exists():
+            if not directory.resolve().is_relative_to(out.resolve()):
+                raise ValueError("Build output directory escapes the add-on output")
+            shutil.rmtree(directory)
+        directory.mkdir(parents=True, exist_ok=True)
     jar = out / "android.jar"
     shutil.copyfile(platform / "android.jar", jar)
     def run(args):
@@ -39,6 +44,11 @@ def build():
     run([java / ("java" + suffix), "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8", "--release",
          "--min-api", "29", "--lib", jar, "--output", out / "dex"]
         + sorted((out / "classes").rglob("*.class")))
+    versions = platform / "data/api-versions.xml"
+    if versions.is_file():
+        import sys
+        run([sys.executable, ROOT / "scripts/check_api.py", tools / ("dexdump" + suffix),
+             versions, out / "dex/classes.dex"])
     shutil.copyfile(out / "base.apk", out / "unsigned.apk")
     with zipfile.ZipFile(out / "unsigned.apk", "a", compression=zipfile.ZIP_DEFLATED) as apk:
         apk.write(out / "dex/classes.dex", "classes.dex")

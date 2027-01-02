@@ -19,11 +19,9 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 
 /** Optional companion transport. The main APK declares no accessibility service. */
-final class KeyboardAddon implements ServiceConnection {
+final class KeyboardAddon {
     private static final String PACKAGE = "com.pocketnt.keyboard";
     private static final String PREF = "keyboard addon capture";
     private static final String PROTOCOL = "com.pocketnt.keyboard.v1";
@@ -33,8 +31,7 @@ final class KeyboardAddon implements ServiceConnection {
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener preferences = (settings, key) -> {
         if (PREF.equals(key)) main.post(this::update);
     };
-    private boolean bound;
-    private int peerUid = -1;
+    private Connection connection;
     private final ViewTreeObserver.OnWindowFocusChangeListener focus = focused -> update();
     private final ViewTreeObserver.OnGlobalLayoutListener layout = this::update;
 
@@ -124,61 +121,73 @@ final class KeyboardAddon implements ServiceConnection {
 
     private void update() {
         if (!ready()) { disconnect(); return; }
-        if (bound) return;
+        if (connection != null) return;
         Context context = view.getContext();
         PackageManager pm = context.getPackageManager();
         try {
-            if (pm.checkSignatures(context.getPackageName(), PACKAGE) != PackageManager.SIGNATURE_MATCH) return;
-            peerUid = pm.getApplicationInfo(PACKAGE, 0).uid;
+            if (!compatible(context)) return;
+            Connection next = new Connection(pm.getApplicationInfo(PACKAGE, 0).uid);
+            connection = next;
             Intent intent = new Intent().setComponent(new ComponentName(PACKAGE, PACKAGE + ".BridgeService"));
-            bound = context.bindService(intent, this, Context.BIND_AUTO_CREATE);
+            if (!context.bindService(intent, next, Context.BIND_AUTO_CREATE)) connection = null;
         } catch (PackageManager.NameNotFoundException | SecurityException ignored) {
-            peerUid = -1;
+            connection = null;
         }
     }
 
     private void disconnect() {
-        if (!bound) return;
-        bound = false;
-        peerUid = -1;
+        Connection previous = connection;
+        if (previous == null) return;
+        connection = null;
         target.releaseAddonKeys();
-        view.getContext().unbindService(this);
+        view.getContext().unbindService(previous);
     }
 
-    private final Binder receiver = new Binder() {
-        @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
-            if (Binder.getCallingUid() != peerUid) throw new SecurityException("Unexpected keyboard sender");
-            data.enforceInterface(PROTOCOL);
-            if (code != 1 && code != 2) return false;
-            KeyEvent event = code == 1 ? KeyEvent.CREATOR.createFromParcel(data) : null;
-            long deadline = SystemClock.uptimeMillis() + 100;
-            FutureTask<Boolean> work = new FutureTask<>(() -> {
-                if (!bound || SystemClock.uptimeMillis() > deadline) return false;
-                if (event == null) { target.releaseAddonKeys(); return true; }
-                return ready() && target.addonKey(event);
-            });
-            main.post(work);
-            boolean accepted = false;
-            try { accepted = work.get(100, TimeUnit.MILLISECONDS); }
-            catch (Exception ignored) { work.cancel(false); }
-            reply.writeNoException();
-            reply.writeInt(accepted ? 1 : 0);
-            return true;
+    /** A receiver belongs to one binding; queued callbacks cannot enter a later one. */
+    private final class Connection implements ServiceConnection {
+        final int peerUid;
+        Connection(int peerUid) { this.peerUid = peerUid; }
+
+        private final Binder receiver = new Binder() {
+            @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                if (Binder.getCallingUid() != peerUid) throw new SecurityException("Unexpected keyboard sender");
+                data.enforceInterface(PROTOCOL);
+                if (code != 1 && code != 2) return false;
+                KeyEvent event = code == 1 ? KeyEvent.CREATOR.createFromParcel(data) : null;
+                long deadline = SystemClock.uptimeMillis() + 100;
+                KeyboardDelivery work = new KeyboardDelivery(() -> {
+                    if (connection != Connection.this || SystemClock.uptimeMillis() > deadline) return false;
+                    if (event == null) { target.releaseAddonKeys(); return true; }
+                    return ready() && target.addonKey(event);
+                });
+                main.post(work);
+                boolean accepted = work.await(100);
+                reply.writeNoException();
+                reply.writeInt(accepted ? 1 : 0);
+                return true;
+            }
+        };
+
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {
+            if (connection != this) return;
+            if (!ready()) { disconnect(); return; }
+            Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+            try {
+                data.writeInterfaceToken(PROTOCOL);
+                data.writeStrongBinder(receiver);
+                if (!service.transact(1, data, reply, 0)) { disconnect(); return; }
+                reply.readException();
+            } catch (RemoteException | RuntimeException ignored) { disconnect(); }
+            finally { reply.recycle(); data.recycle(); }
         }
-    };
-
-    @Override public void onServiceConnected(ComponentName name, IBinder service) {
-        if (!bound || !ready()) { disconnect(); return; }
-        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
-        try {
-            data.writeInterfaceToken(PROTOCOL);
-            data.writeStrongBinder(receiver);
-            if (!service.transact(1, data, reply, 0)) { disconnect(); return; }
-            reply.readException();
-        } catch (RemoteException | RuntimeException ignored) { disconnect(); }
-        finally { reply.recycle(); data.recycle(); }
+        @Override public void onServiceDisconnected(ComponentName name) {
+            if (connection == this) target.releaseAddonKeys();
+        }
+        @Override public void onBindingDied(ComponentName name) {
+            if (connection == this) disconnect();
+        }
+        @Override public void onNullBinding(ComponentName name) {
+            if (connection == this) disconnect();
+        }
     }
-    @Override public void onServiceDisconnected(ComponentName name) { target.releaseAddonKeys(); }
-    @Override public void onBindingDied(ComponentName name) { disconnect(); }
-    @Override public void onNullBinding(ComponentName name) { disconnect(); }
 }

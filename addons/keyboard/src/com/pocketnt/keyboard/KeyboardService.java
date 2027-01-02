@@ -20,7 +20,7 @@ public final class KeyboardService extends AccessibilityService {
     private final Map<Long, Press> pressed = new HashMap<>();
 
     private final class Press {
-        final KeyEvent down;
+        KeyEvent down;
         int repeats;
         boolean active = true;
         final Runnable repeat = this::repeat;
@@ -52,10 +52,22 @@ public final class KeyboardService extends AccessibilityService {
     }
 
     @Override protected void onServiceConnected() { current = this; }
+    private void updateModifiers(KeyEvent event) {
+        for (Press press : pressed.values()) {
+            KeyEvent down = press.down;
+            if (down.getDeviceId() == event.getDeviceId())
+                press.down = new KeyEvent(down.getDownTime(), down.getEventTime(), down.getAction(),
+                        down.getKeyCode(), down.getRepeatCount(), event.getMetaState(),
+                        down.getDeviceId(), down.getScanCode(), down.getFlags(), down.getSource());
+        }
+    }
     @Override protected boolean onKeyEvent(KeyEvent event) {
         long key = ((long) event.getDeviceId() << 32) | (event.getKeyCode() & 0xffffffffL);
         Press previous = pressed.get(key);
         if (previous != null) {
+            updateModifiers(event);
+            // The timer owns repeats; some keyboards also send repeated downs.
+            if (event.getAction() == KeyEvent.ACTION_DOWN) return true;
             if (previous.active && !BridgeService.send(event)) release();
             if (event.getAction() == KeyEvent.ACTION_UP) { previous.stop(); pressed.remove(key); }
             return true;
@@ -64,6 +76,7 @@ public final class KeyboardService extends AccessibilityService {
         if (Build.VERSION.SDK_INT >= 37 || event.getAction() != KeyEvent.ACTION_DOWN
                 || device == null || device.isVirtual()
                 || device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) return false;
+        updateModifiers(event);
         if (!BridgeService.send(event)) return false;
         pressed.put(key, new Press(event));
         return true;

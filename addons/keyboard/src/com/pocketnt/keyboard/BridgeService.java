@@ -2,9 +2,11 @@ package com.pocketnt.keyboard;
 
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.Process;
 import android.os.RemoteException;
 import android.view.KeyEvent;
 import java.util.Arrays;
@@ -40,7 +42,9 @@ public final class BridgeService extends Service {
     private final Binder binder = new Binder() {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
             String[] packages = getPackageManager().getPackagesForUid(Binder.getCallingUid());
-            if (packages == null || !Arrays.asList(packages).contains("com.pocketnt.app"))
+            if (packages == null || !Arrays.asList(packages).contains("com.pocketnt.app")
+                    || getPackageManager().checkSignatures(Binder.getCallingUid(), Process.myUid())
+                        != PackageManager.SIGNATURE_MATCH)
                 throw new SecurityException("Only PocketNT may receive captured keys");
             data.enforceInterface(PROTOCOL);
             if (code != 1) return false;
@@ -49,7 +53,9 @@ public final class BridgeService extends Service {
             synchronized (BridgeService.class) {
                 clear();
                 client = next;
-                death = BridgeService::clear;
+                death = () -> {
+                    synchronized (BridgeService.class) { if (client == next) clear(); }
+                };
                 try { next.linkToDeath(death, 0); }
                 catch (RemoteException error) { clear(); throw error; }
             }
